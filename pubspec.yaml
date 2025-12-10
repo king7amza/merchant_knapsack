@@ -1,0 +1,29 @@
+name: merchant_knapsack
+description: >
+  A Flutter mobile application that uses C++ 
+  through FFI to solve the Fractional Knapsack 
+  optimization problem. The app helps calculate 
+  the most efficient way to allocate a limited
+  budget across multiple suppliers to maximize 
+  quantity, with native performance through C++ integration
+
+publish_to: "none"
+
+version: 1.0.0+1
+
+environment:
+  sdk: ^3.9.2
+
+dependencies:
+  cupertino_icons: ^1.0.8
+  ffi: ^2.1.4
+  flutter:
+    sdk: flutter
+
+dev_dependencies:
+  flutter_lints: ^5.0.0
+  flutter_test:
+    sdk: flutter
+
+flutter:
+  uses-material-design: true
