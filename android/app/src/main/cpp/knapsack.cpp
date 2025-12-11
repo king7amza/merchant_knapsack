@@ -2,19 +2,11 @@
 #include <vector>
 #include <algorithm>
 #include <string>
+#include "knapsack_model.h"
 using namespace std;
 
 // هنا بنعرف كل عنصر (Item) بالقيمة والوزن
-#pragma pack(push, 1)
-struct Supplier
-{
-    int quantity;               // كمية العناصر
-    int quantityPrice;          // سعر الكمية
-    int purchasedQuantity;      // الكمية المشتراة من المورد
-    int purchasedQuantityPrice; // السعر المدفوع للكمية المشتراة
-};
-#pragma pack(pop)
-static_assert(sizeof(Supplier) == 16, "Supplier size must be 16");
+
 // دالة المقارنة لترتيب العناصر حسب القيمة لكل وحدة وزن (value/weight)
 bool getBetterSupplier(Supplier supplier1, Supplier supplier2)
 {
@@ -23,16 +15,16 @@ bool getBetterSupplier(Supplier supplier1, Supplier supplier2)
     return itemsPerCurrency1 > itemsPerCurrency2; // ترتيب تنازلي: الأعلى نسبة يجي أولاً
 }
 
-double *suppliersLeaderboard(vector<Supplier> &suppliers)
-{
-    sort(suppliers.begin(), suppliers.end(), getBetterSupplier);
-    double *suppliersRatio = new double[suppliers.size()];
-    for (int i = 0; i < suppliers.size(); i++)
-    {
-        suppliersRatio[i] = (double)suppliers[i].quantity / suppliers[i].quantityPrice;
-    }
-    return suppliersRatio;
-}
+// double *suppliersLeaderboard(vector<Supplier> &suppliers)
+// {
+//     sort(suppliers.begin(), suppliers.end(), getBetterSupplier);
+//     double *suppliersRatio = new double[suppliers.size()];
+//     for (int i = 0; i < suppliers.size(); i++)
+//     {
+//         suppliersRatio[i] = (double)suppliers[i].quantity / suppliers[i].quantityPrice;
+//     }
+//     return suppliersRatio;
+// }
 
 // دالة Fractional Knapsack الأصلية (زي ما هي)
 double fractionalKnapsack(int budget, vector<Supplier> &suppliers)
@@ -49,9 +41,9 @@ double fractionalKnapsack(int budget, vector<Supplier> &suppliers)
         if (budget >= supplier.quantityPrice)
         {
             // لو الحقيبة فاضية كفاية ناخذ العنصر كله
-            budget -= supplier.quantityPrice;  // نقلل الوزن المتبقي
+            budget -= supplier.quantityPrice;     // نقلل الوزن المتبقي
             totalPrice += supplier.quantityPrice; // نضيف الوزن الكامل
-            totalQuantity += supplier.quantity; // نضيف القيمة الكاملة
+            totalQuantity += supplier.quantity;   // نضيف القيمة الكاملة
             supplier.purchasedQuantity = supplier.quantity;
             supplier.purchasedQuantityPrice = supplier.quantityPrice;
         }
@@ -74,44 +66,43 @@ extern "C"
 {
 
     double calculateTotalPrice(
-    int budget,
-    int *quantity,
-    int *quantityPrice,
-    int supplierCount
-)
-{
-    vector<Supplier> suppliers;
-    Supplier temp;
-
-    double totalPrice = 0.0;
-
-    for (int i = 0; i < supplierCount; i++)
+        int budget,
+        int *quantity,
+        int *quantityPrice,
+        int supplierCount)
     {
-        temp.quantity = quantity[i];
-        temp.quantityPrice = quantityPrice[i];
-        temp.purchasedQuantity = 0;
-        temp.purchasedQuantityPrice = 0;
-        suppliers.push_back(temp);
-    }
+        vector<Supplier> suppliers;
+        Supplier temp;
 
-    sort(suppliers.begin(), suppliers.end(), getBetterSupplier);
+        double totalPrice = 0.0;
 
-    for (auto &supplier : suppliers)
-    {
-        if (budget >= supplier.quantityPrice)
+        for (int i = 0; i < supplierCount; i++)
         {
-            budget -= supplier.quantityPrice;
-            totalPrice += supplier.quantityPrice;
+            temp.quantity = quantity[i];
+            temp.quantityPrice = quantityPrice[i];
+            temp.purchasedQuantity = 0;
+            temp.purchasedQuantityPrice = 0;
+            suppliers.push_back(temp);
         }
-        else
-        {
-            totalPrice += budget;
-            break;
-        }
-    }
 
-    return totalPrice;
-}
+        sort(suppliers.begin(), suppliers.end(), getBetterSupplier);
+
+        for (auto &supplier : suppliers)
+        {
+            if (budget >= supplier.quantityPrice)
+            {
+                budget -= supplier.quantityPrice;
+                totalPrice += supplier.quantityPrice;
+            }
+            else
+            {
+                totalPrice += budget;
+                break;
+            }
+        }
+
+        return totalPrice;
+    }
     void freeRatios(double *ptr)
     {
         delete[] ptr;
@@ -120,16 +111,19 @@ extern "C"
     {
         delete[] arr;
     }
-    Supplier *getSuppliers(int budget, int supplierCount, int *quantity, int *quantityPrice)
+    Supplier *getSuppliers(int budget, int suppliersCount, int *quantity, int *quantityPrice, char **suppliersName)
     {
         vector<Supplier> suppliers;
         Supplier tempSupplier;
-        for (int i = 0; i < supplierCount; i++)
+        for (int i = 0; i < suppliersCount; i++)
         {
+            strncpy(tempSupplier.name, suppliersName[i], 31);
+            tempSupplier.name[31] = '\0';
             tempSupplier.quantity = quantity[i];
             tempSupplier.quantityPrice = quantityPrice[i];
             tempSupplier.purchasedQuantity = 0;
             tempSupplier.purchasedQuantityPrice = 0;
+            tempSupplier.itemsPerCurrency = (double)tempSupplier.quantity / tempSupplier.quantityPrice;
             suppliers.push_back(tempSupplier);
         }
 
@@ -137,28 +131,29 @@ extern "C"
         fractionalKnapsack(budget, suppliers);
 
         // ننسخ القيم في مصفوفة من Supplier نرجعها لـ Dart
-        Supplier *arr = new Supplier[supplierCount];
-        for (int i = 0; i < supplierCount; i++)
+        Supplier *arr = new Supplier[suppliersCount];
+        for (int i = 0; i < suppliersCount; i++)
         {
             arr[i] = suppliers[i];
         }
         return arr;
     }
 
-    double *leaderboard(int supplierCount, int *quantity, int *quantityPrice)
-    {
-        vector<Supplier> suppliers;
-        Supplier tempSupplier;
-        for (int i = 0; i < supplierCount; i++)
-        {
-            tempSupplier.quantity = quantity[i];
-            tempSupplier.quantityPrice = quantityPrice[i];
-            tempSupplier.purchasedQuantity = 0;
-            tempSupplier.purchasedQuantityPrice = 0;            suppliers.push_back(tempSupplier);
-        }
-        double *suppliersRatio = suppliersLeaderboard(suppliers);
-        return suppliersRatio;
-    }
+    // double *leaderboard(int supplierCount, int *quantity, int *quantityPrice)
+    // {
+    //     vector<Supplier> suppliers;
+    //     Supplier tempSupplier;
+    //     for (int i = 0; i < supplierCount; i++)
+    //     {
+    //         tempSupplier.quantity = quantity[i];
+    //         tempSupplier.quantityPrice = quantityPrice[i];
+    //         tempSupplier.purchasedQuantity = 0;
+    //         tempSupplier.purchasedQuantityPrice = 0;
+    //         suppliers.push_back(tempSupplier);
+    //     }
+    //     double *suppliersRatio = suppliersLeaderboard(suppliers);
+    //     return suppliersRatio;
+    // }
     // دالة wrapper بسيطة عشان Dart تقدر تناديها
     double calculateTotalQuantity(
         int budget,
